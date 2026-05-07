@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f4ff3a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Deficit Drop">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Deficit Drop</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon-192.png" sizes="192x192">
+    <link rel="apple-touch-icon" href="./icon-180.png">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Private calorie ledger</p>
+          <h1>Deficit Drop</h1>
+        </div>
+        <div class="vault-pill" id="vaultStatus">Locked</div>
+      </header>
+
+      <main id="authView" class="auth-grid">
+        <section id="setupPanel" class="panel auth-panel" hidden>
+          <div class="panel-heading">
+            <p class="eyebrow">First run</p>
+            <h2>Create vault</h2>
+          </div>
+          <form id="setupForm" class="stack">
+            <label>
+              Passphrase
+              <input id="setupPassphrase" type="password" autocomplete="new-password" required minlength="8" value="21212121">
+            </label>
+            <div class="field-grid">
+              <label>
+                Start weight
+                <input id="setupStartWeight" type="number" inputmode="decimal" step="0.1" value="182" required>
+              </label>
+              <label>
+                Goal weight
+                <input id="setupGoalWeight" type="number" inputmode="decimal" step="0.1" value="150" required>
+              </label>
+            </div>
+            <div class="field-grid">
+              <label>
+                Daily budget
+                <input id="setupDailyBudget" type="number" inputmode="numeric" step="1" value="1200" required>
+              </label>
+              <label>
+                Baseline calories
+                <input id="setupMaintenance" type="number" inputmode="numeric" step="1" value="1500" required>
+              </label>
+            </div>
+            <button class="primary-button" type="submit">Create encrypted app</button>
+            <p class="fine-print">Your logs are encrypted in this browser. Losing the passphrase means losing access to the saved vault.</p>
+          </form>
+        </section>
+
+        <section id="unlockPanel" class="panel auth-panel" hidden>
+          <div class="panel-heading">
+            <p class="eyebrow">Encrypted vault</p>
+            <h2>Unlock</h2>
+          </div>
+          <form id="unlockForm" class="stack">
+            <label>
+              Passphrase
+              <input id="unlockPassphrase" type="password" autocomplete="current-password" required value="21212121">
+            </label>
+            <button class="primary-button" type="submit">Unlock tracker</button>
+            <p class="fine-print">The GitHub Pages site only serves the app files. Personal data stays local to this device.</p>
+          </form>
+        </section>
+      </main>
+
+      <main id="appView" hidden>
+        <section class="hero-panel">
+          <div>
+            <p class="eyebrow">Today</p>
+            <div class="remaining-value" id="remainingCalories">0</div>
+            <p class="hero-subline"><span id="todayEaten">0</span> eaten from <span id="dailyBudgetText">0</span></p>
+          </div>
+          <div class="hero-side">
+            <p class="eyebrow">Remaining debt</p>
+            <strong id="remainingDebt">0</strong>
+            <span id="poundsRemoved">0 lb removed</span>
+          </div>
+        </section>
+
+        <section class="momentum-strip" aria-label="Momentum stats">
+          <article><span>Today deficit</span><strong id="todayDeficit">--</strong></article>
+          <article><span>7-day deficit</span><strong id="weekDeficit">--</strong></article>
+          <article><span>Next pound</span><strong id="nextPound">--</strong></article>
+          <article><span>Banked</span><strong id="bankedPounds">--</strong></article>
+        </section>
+
+        <nav class="tabbar" aria-label="Main sections">
+          <button class="tab-button active" data-section="dashboardSection">Dashboard</button>
+          <button class="tab-button" data-section="logSection">Log</button>
+          <button class="tab-button" data-section="historySection">History</button>
+          <button class="tab-button" data-section="settingsSection">Settings</button>
+        </nav>
+
+        <section id="dashboardSection" class="section-view">
+          <section class="quick-panel">
+            <div class="demo-card">
+              <div>
+                <p class="eyebrow">Preview mode</p>
+                <strong>One-week mock data</strong>
+                <span id="demoStatus">Demo inactive. Load it to preview a full week.</span>
+              </div>
+              <div class="demo-actions">
+                <button id="loadDemoWeek" class="secondary-button" type="button">Load demo</button>
+                <button id="removeDemoWeek" class="secondary-button" type="button">Remove demo</button>
+              </div>
+            </div>
+
+            <form id="dashboardCalorieForm" class="quick-form">
+              <input id="dashboardCalorieEntryId" type="hidden">
+              <label>
+                Date
+                <input id="dashboardCalorieDate" type="date" required>
+              </label>
+              <label class="quick-label">
+                Food
+                <input id="dashboardCalorieLabel" type="text" placeholder="Coffee with milk" value="Coffee with milk" required>
+              </label>
+              <label>
+                Calories
+                <input id="dashboardCalorieAmount" type="number" inputmode="numeric" step="1" min="0" value="100" required>
+              </label>
+              <div class="preset-row" aria-label="Calorie presets">
+                <button class="small-button" type="button" data-calorie-preset="50">50</button>
+                <button class="small-button" type="button" data-calorie-preset="100">100</button>
+                <button class="small-button" type="button" data-calorie-preset="250">250</button>
+                <button class="small-button" type="button" data-calorie-preset="500">500</button>
+              </div>
+              <button class="primary-button" type="submit">Add calories</button>
+            </form>
+
+            <form id="dashboardWeightForm" class="quick-form weight-quick-form">
+              <label>
+                Date
+                <input id="dashboardWeightDate" type="date" required>
+              </label>
+              <label>
+                Weight
+                <input id="dashboardWeightAmount" type="number" inputmode="decimal" step="0.1" placeholder="181.4" required>
+              </label>
+              <button class="secondary-button" type="submit">Add weight</button>
+            </form>
+          </section>
+
+          <div class="metrics-grid">
+            <article class="metric">
+              <span>Scale</span>
+              <strong id="latestScale">--</strong>
+              <em id="latestScaleDate">No entry</em>
+            </article>
+            <article class="metric">
+              <span>Trend</span>
+              <strong id="latestTrend">--</strong>
+              <em id="scaleTrendDelta">--</em>
+            </article>
+            <article class="metric">
+              <span>Theory</span>
+              <strong id="theoreticalWeight">--</strong>
+              <em id="theoryDelta">calorie line</em>
+            </article>
+            <article class="metric alert-metric" id="paceWarning">
+              <span>Pace check</span>
+              <strong id="paceLabel">--</strong>
+              <em id="paceDetail">Needs logs</em>
+            </article>
+          </div>
+
+          <section class="panel progress-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Calorie debt</p>
+                <h2>112,000 style target</h2>
+              </div>
+              <strong id="progressPercent" class="progress-percent">0%</strong>
+            </div>
+            <div class="progress-track" aria-label="Goal progress">
+              <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <div class="insight-grid">
+              <article><span>Planned pace</span><strong id="plannedPace">--</strong><em>from budget</em></article>
+              <article><span>Actual pace</span><strong id="actualPace">--</strong><em>last 7 logged days</em></article>
+              <article><span>Goal ETA</span><strong id="goalEta">--</strong><em>by recent calories</em></article>
+              <article><span>Log streak</span><strong id="loggingStreak">0 days</strong><em>calorie days</em></article>
+            </div>
+          </section>
+
+          <section class="panel chart-panel">
+            <div class="panel-heading chart-heading">
+              <div>
+                <p class="eyebrow">Weight graph</p>
+                <h2>Scale, trend, theory</h2>
+              </div>
+              <div class="range-tabs" aria-label="Graph range">
+                <button class="range-button active" data-range="daily">Daily</button>
+                <button class="range-button" data-range="weekly">Weekly</button>
+                <button class="range-button" data-range="monthly">Monthly</button>
+                <button class="range-button" data-range="all">All</button>
+              </div>
+            </div>
+            <div class="chart-tools" aria-label="Chart controls">
+              <span id="chartWindowLabel">Fit view</span>
+              <button id="chartReset" class="small-button" type="button">Reset</button>
+              <button id="chartZoomXOut" class="small-button" type="button" aria-label="Zoom out date axis">X-</button>
+              <button id="chartZoomXIn" class="small-button" type="button" aria-label="Zoom in date axis">X+</button>
+              <button id="chartZoomYOut" class="small-button" type="button" aria-label="Zoom out weight axis">Y-</button>
+              <button id="chartZoomYIn" class="small-button" type="button" aria-label="Zoom in weight axis">Y+</button>
+            </div>
+            <canvas id="trendCanvas" width="720" height="460" aria-label="Weight trend chart"></canvas>
+            <div id="chartReadout" class="chart-readout">No chart point yet.</div>
+            <div class="legend">
+              <span><i class="swatch scale"></i>Scale</span>
+              <span><i class="swatch trend"></i>Trend</span>
+              <span><i class="swatch theory"></i>Theory</span>
+            </div>
+          </section>
+
+          <div class="metrics-grid periods">
+            <article class="metric"><span>3 day</span><strong id="change3">--</strong><em>trend change</em></article>
+            <article class="metric"><span>7 day</span><strong id="change7">--</strong><em>trend change</em></article>
+            <article class="metric"><span>14 day</span><strong id="change14">--</strong><em>trend change</em></article>
+            <article class="metric"><span>30 day</span><strong id="change30">--</strong><em>trend change</em></article>
+          </div>
+
+          <section class="panel ledger-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Recent days</p>
+                <h2>Calorie ledger</h2>
+              </div>
+            </div>
+            <div id="weekLedger" class="week-ledger" aria-label="Recent calorie deficit ledger"></div>
+          </section>
+
+          <section class="panel prediction-panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Projection</p>
+              <h2>Next three weeks</h2>
+            </div>
+            <div class="prediction-grid">
+              <article><span>7 days</span><strong id="predict7">--</strong><em id="predict7Date">--</em></article>
+              <article><span>14 days</span><strong id="predict14">--</strong><em id="predict14Date">--</em></article>
+              <article><span>21 days</span><strong id="predict21">--</strong><em id="predict21Date">--</em></article>
+            </div>
+          </section>
+
+          <section class="panel heat-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Last 28 days</p>
+                <h2>Deficit heat</h2>
+              </div>
+              <span class="heat-key"><i></i> deficit</span>
+            </div>
+            <div id="deficitCalendar" class="heat-calendar" aria-label="Deficit calendar"></div>
+          </section>
+        </section>
+
+        <section id="logSection" class="section-view" hidden>
+          <section class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Calories</p>
+              <h2>Quick add</h2>
+            </div>
+            <form id="calorieForm" class="entry-form">
+              <input id="calorieEntryId" type="hidden">
+              <label>
+                Date
+                <input id="calorieDate" type="date" required>
+              </label>
+              <label>
+                Label
+                <input id="calorieLabel" type="text" placeholder="Coffee with milk" required>
+              </label>
+              <label>
+                Calories
+                <input id="calorieAmount" type="number" inputmode="numeric" step="1" min="0" value="100" required>
+              </label>
+              <button class="primary-button" type="submit">Save calories</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Scale</p>
+              <h2>Weight entry</h2>
+            </div>
+            <form id="weightForm" class="entry-form">
+              <label>
+                Date
+                <input id="weightDate" type="date" required>
+              </label>
+              <label>
+                Weight
+                <input id="weightAmount" type="number" inputmode="decimal" step="0.1" placeholder="181.4" required>
+              </label>
+              <button class="primary-button" type="submit">Save weight</button>
+            </form>
+          </section>
+        </section>
+
+        <section id="historySection" class="section-view" hidden>
+          <section class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Today log</p>
+              <h2 id="selectedDayTitle">Entries</h2>
+            </div>
+            <div id="calorieList" class="entry-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Weight log</p>
+              <h2>Scale entries</h2>
+            </div>
+            <div id="weightList" class="entry-list"></div>
+          </section>
+        </section>
+
+        <section id="settingsSection" class="section-view" hidden>
+          <section class="panel install-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">iPhone</p>
+                <h2>Install path</h2>
+              </div>
+              <span class="install-badge">PWA ready</span>
+            </div>
+            <ol class="install-steps">
+              <li>Publish this folder with GitHub Pages.</li>
+              <li>Open the Pages URL in Safari on the iPhone.</li>
+              <li>Share -> Add to Home Screen.</li>
+              <li>Unlock with <strong>21212121</strong> after creating the vault.</li>
+            </ol>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Targets</p>
+              <h2>Numbers</h2>
+            </div>
+            <form id="settingsForm" class="entry-form">
+              <label>
+                Start weight
+                <input id="settingsStartWeight" type="number" inputmode="decimal" step="0.1" required>
+              </label>
+              <label>
+                Goal weight
+                <input id="settingsGoalWeight" type="number" inputmode="decimal" step="0.1" required>
+              </label>
+              <label>
+                Daily budget
+                <input id="settingsDailyBudget" type="number" inputmode="numeric" step="1" required>
+              </label>
+              <label>
+                Baseline calories
+                <input id="settingsMaintenance" type="number" inputmode="numeric" step="1" required>
+              </label>
+              <button class="primary-button" type="submit">Save targets</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Backup</p>
+              <h2>Export / import</h2>
+            </div>
+            <div class="backup-actions">
+              <button id="exportJson" class="secondary-button" type="button">Export JSON</button>
+              <button id="exportCsv" class="secondary-button" type="button">Export CSV</button>
+              <button id="downloadExport" class="secondary-button" type="button">Download</button>
+              <label class="file-button">
+                Import JSON
+                <input id="importJson" type="file" accept="application/json">
+              </label>
+            </div>
+            <textarea id="exportOutput" readonly placeholder="Exports appear here"></textarea>
+          </section>
+
+          <section class="panel danger-panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Vault</p>
+              <h2>Lock or reset</h2>
+            </div>
+            <div class="backup-actions">
+              <button id="lockVault" class="secondary-button" type="button">Lock</button>
+              <button id="resetVault" class="danger-button" type="button">Delete vault</button>
+            </div>
+          </section>
+        </section>
+      </main>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
