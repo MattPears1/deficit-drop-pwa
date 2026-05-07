@@ -251,6 +251,8 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
           nextPound: document.querySelector('#nextPound')?.textContent,
           bankedPounds: document.querySelector('#bankedPounds')?.textContent,
           demoStatus: document.querySelector('#demoStatus')?.textContent,
+          previewHidden: document.querySelector('.demo-card')?.hidden,
+          installHidden: document.querySelector('.install-panel')?.hidden,
           chartWindow: document.querySelector('#chartWindowLabel')?.textContent,
           chartReadout: document.querySelector('#chartReadout')?.textContent,
           beforeChart,
@@ -286,6 +288,8 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
     assert.equal(result.nextPound, '325');
     assert.equal(result.bankedPounds, '0 lb');
     assert.match(result.demoStatus, /active/i);
+    assert.equal(result.previewHidden, true);
+    assert.equal(result.installHidden, true);
     assert.ok(
       result.afterXButtonZoom.xMax - result.afterXButtonZoom.xMin <
         result.beforeChart.xMax - result.beforeChart.xMin,
