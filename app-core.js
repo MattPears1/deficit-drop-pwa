@@ -197,7 +197,7 @@ export function computePredictions(trendSeries, horizons = [7, 14, 21]) {
 export function computeLoggingStreak(calorieDays, endDate = todayIso()) {
   const loggedDates = new Set(
     (calorieDays ?? [])
-      .filter((day) => normalizeCalories(day.eatenCalories) > 0)
+      .filter((day) => day.date && Number.isFinite(Number(day.eatenCalories)))
       .map((day) => day.date),
   );
   let streak = 0;

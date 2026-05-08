@@ -50,7 +50,7 @@
                 <input id="setupDailyBudget" type="number" inputmode="numeric" step="1" value="1200" required>
               </label>
               <label>
-                Baseline calories
+                Baseline burn
                 <input id="setupMaintenance" type="number" inputmode="numeric" step="1" value="1500" required>
               </label>
             </div>
@@ -70,7 +70,26 @@
               <input id="unlockPassphrase" type="password" autocomplete="current-password" required value="21212121">
             </label>
             <button class="primary-button" type="submit">Unlock tracker</button>
-            <p class="fine-print">The GitHub Pages site only serves the app files. Personal data stays local to this device.</p>
+            <p class="fine-print">The GitHub Pages site only serves the app files. Personal data stays in your encrypted vault.</p>
+          </form>
+        </section>
+
+        <section id="restorePanel" class="panel auth-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">New device</p>
+            <h2>Restore cloud vault</h2>
+          </div>
+          <form id="restoreSyncForm" class="stack">
+            <label>
+              GitHub token
+              <input id="restoreSyncToken" type="password" autocomplete="off" spellcheck="false" placeholder="Token with Gist access">
+            </label>
+            <label>
+              Gist ID
+              <input id="restoreSyncGistId" type="text" autocomplete="off" spellcheck="false" placeholder="Encrypted vault Gist ID">
+            </label>
+            <button class="secondary-button" type="submit">Pull encrypted backup</button>
+            <p id="restoreSyncStatus" class="fine-print">Pull the encrypted vault first, then unlock it with the passphrase.</p>
           </form>
         </section>
       </main>
@@ -80,10 +99,10 @@
           <div>
             <p class="eyebrow">Today</p>
             <div class="remaining-value" id="remainingCalories">0</div>
-            <p class="hero-subline"><span id="todayEaten">0</span> eaten from <span id="dailyBudgetText">0</span></p>
+            <p class="hero-subline"><span id="todayEaten">0</span> eaten from <span id="dailyBudgetText">0</span> food budget</p>
           </div>
           <div class="hero-side">
-            <p class="eyebrow">Remaining debt</p>
+            <p class="eyebrow">Deficit debt left</p>
             <strong id="remainingDebt">0</strong>
             <span id="poundsRemoved">0 lb removed</span>
           </div>
@@ -136,6 +155,7 @@
                 <button class="small-button" type="button" data-calorie-preset="100">100</button>
                 <button class="small-button" type="button" data-calorie-preset="250">250</button>
                 <button class="small-button" type="button" data-calorie-preset="500">500</button>
+                <button id="markZeroCalories" class="small-button fast-button" type="button">Fast</button>
               </div>
               <button class="primary-button" type="submit">Add calories</button>
             </form>
@@ -188,8 +208,8 @@
               <div id="progressBar" class="progress-bar"></div>
             </div>
             <div class="insight-grid">
-              <article><span>Planned pace</span><strong id="plannedPace">--</strong><em>from budget</em></article>
-              <article><span>Actual pace</span><strong id="actualPace">--</strong><em>last 7 logged days</em></article>
+              <article><span>Planned pace</span><strong id="plannedPace">--</strong><em>baseline - budget</em></article>
+              <article><span>Actual pace</span><strong id="actualPace">--</strong><em>baseline - eaten</em></article>
               <article><span>Goal ETA</span><strong id="goalEta">--</strong><em>by recent calories</em></article>
               <article><span>Log streak</span><strong id="loggingStreak">0 days</strong><em>calorie days</em></article>
             </div>
@@ -363,11 +383,37 @@
                 <input id="settingsDailyBudget" type="number" inputmode="numeric" step="1" required>
               </label>
               <label>
-                Baseline calories
+                Baseline burn
                 <input id="settingsMaintenance" type="number" inputmode="numeric" step="1" required>
               </label>
               <button class="primary-button" type="submit">Save targets</button>
             </form>
+          </section>
+
+          <section class="panel cloud-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Encrypted sync</p>
+                <h2>Cloud backup</h2>
+              </div>
+            </div>
+            <form id="syncSettingsForm" class="entry-form">
+              <label>
+                GitHub token
+                <input id="syncToken" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-scoped token">
+              </label>
+              <label>
+                Gist ID
+                <input id="syncGistId" type="text" autocomplete="off" spellcheck="false" placeholder="Create or paste ID">
+              </label>
+              <button class="secondary-button" type="submit">Save sync settings</button>
+            </form>
+            <div class="backup-actions cloud-actions">
+              <button id="createCloudBackup" class="secondary-button" type="button">Create cloud vault</button>
+              <button id="pushCloudBackup" class="secondary-button" type="button">Push backup</button>
+              <button id="pullCloudBackup" class="secondary-button" type="button">Pull backup</button>
+            </div>
+            <p id="cloudSyncStatus" class="fine-print">Cloud backup stores the encrypted vault blob only. Unlock still needs the passphrase.</p>
           </section>
 
           <section class="panel">

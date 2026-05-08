@@ -432,7 +432,7 @@ textarea {
 
 .preset-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 
@@ -815,10 +815,25 @@ canvas.chart-active {
   font-size: 0.72rem;
 }
 
+.fast-button {
+  background: var(--ink);
+  color: #ffffff;
+}
+
 .backup-actions {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
+}
+
+.cloud-panel {
+  background:
+    linear-gradient(135deg, rgba(36, 107, 255, 0.11), rgba(32, 199, 107, 0.08)),
+    #ffffff;
+}
+
+.cloud-actions {
+  margin-top: 10px;
 }
 
 .danger-panel {
@@ -921,7 +936,8 @@ canvas.chart-active {
     grid-template-columns: 1fr 1fr auto;
   }
 
-  .entry-form .primary-button {
+  .entry-form .primary-button,
+  .entry-form .secondary-button {
     align-self: end;
   }
 

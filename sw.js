@@ -1,4 +1,4 @@
-const CACHE_NAME = 'deficit-drop-v5';
+const CACHE_NAME = 'deficit-drop-v6';
 const APP_SHELL = [
   './',
   './index.html',

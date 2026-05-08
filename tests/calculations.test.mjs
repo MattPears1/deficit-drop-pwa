@@ -7,6 +7,7 @@ import {
   classifyChartDragIntent,
   computeDeficitSummary,
   computeDeficitCalendar,
+  computeDailyCalorieRows,
   computeGoalPace,
   computeLoggingStreak,
   computeMomentumStats,
@@ -61,6 +62,38 @@ test('over-baseline days increase the remaining calorie debt', () => {
   assert.equal(summary.theoreticalWeight, 182.06);
 });
 
+test('zero-calorie logged days reduce remaining debt by the full baseline burn', () => {
+  const summary = computeDeficitSummary({
+    startWeight: 182,
+    goalWeight: 150,
+    maintenanceCalories: 1500,
+    calorieDays: [{ date: '2026-05-01', eatenCalories: 0 }],
+  });
+
+  const rows = computeDailyCalorieRows({
+    startWeight: 182,
+    maintenanceCalories: 1500,
+    calorieDays: [{ date: '2026-05-01', eatenCalories: 0 }],
+  });
+
+  assert.equal(summary.cumulativeDeficitCalories, 1500);
+  assert.equal(summary.remainingDebtCalories, 110500);
+  assert.equal(summary.theoreticalWeight, 181.57);
+  assert.equal(rows[0].deficitCalories, 1500);
+});
+
+test('unlogged days do not assume a fast', () => {
+  const summary = computeDeficitSummary({
+    startWeight: 182,
+    goalWeight: 150,
+    maintenanceCalories: 1500,
+    calorieDays: [],
+  });
+
+  assert.equal(summary.cumulativeDeficitCalories, 0);
+  assert.equal(summary.remainingDebtCalories, 112000);
+});
+
 test('builds raw, trend, and scale-vs-trend weight values', () => {
   const series = computeTrendSeries([
     { date: '2026-05-01', weight: 182 },
@@ -112,6 +145,19 @@ test('computes current calorie logging streak ending today', () => {
       { date: '2026-05-04', eatenCalories: 1000 },
       { date: '2026-05-05', eatenCalories: 900 },
       { date: '2026-05-06', eatenCalories: 1100 },
+    ],
+    '2026-05-06',
+  );
+
+  assert.equal(streak, 3);
+});
+
+test('counts explicit zero-calorie days as logged days', () => {
+  const streak = computeLoggingStreak(
+    [
+      { date: '2026-05-04', eatenCalories: 0 },
+      { date: '2026-05-05', eatenCalories: 900 },
+      { date: '2026-05-06', eatenCalories: 0 },
     ],
     '2026-05-06',
   );
@@ -189,6 +235,20 @@ test('computes motivational momentum stats for today and next pound', () => {
   assert.equal(stats.caloriesToNextPound, 3100);
   assert.equal(stats.wholePoundsBanked, 1);
   assert.equal(stats.budgetBufferToday, 300);
+});
+
+test('treats an explicit zero-calorie today as a full baseline deficit', () => {
+  const stats = computeMomentumStats({
+    maintenanceCalories: 1500,
+    dailyBudget: 1200,
+    totalDebtCalories: 112000,
+    cumulativeDeficitCalories: 1500,
+    calorieDays: [{ date: '2026-05-06', eatenCalories: 0 }],
+    today: '2026-05-06',
+  });
+
+  assert.equal(stats.todayDeficitCalories, 1500);
+  assert.equal(stats.budgetBufferToday, 1200);
 });
 
 test('builds a one week demo dataset ending on the selected day', () => {

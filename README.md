@@ -61,3 +61,9 @@ entries. Use Remove demo to restore the non-demo logs.
 Use Settings -> Export JSON for a full backup and Settings -> Export CSV for a
 spreadsheet-friendly log. Keep the JSON somewhere private if it contains real
 health data.
+
+Settings -> Cloud backup can create, push, and pull an encrypted GitHub Gist
+copy of the vault. The Gist stores the encrypted vault blob, not plain calories
+or weights. A new device still needs the GitHub token/Gist ID plus the vault
+passphrase to pull and unlock the data. On a fresh device, use the Restore cloud
+vault panel on the first screen, then unlock with the original passphrase.

@@ -30,6 +30,9 @@ const DB_VERSION = 1;
 const STORE_NAME = 'vault';
 const VAULT_KEY = 'state';
 const KDF_ITERATIONS = 250000;
+const SYNC_CONFIG_KEY = 'deficit-drop-sync-config';
+const CLOUD_FILE_NAME = 'deficit-drop-vault.json';
+const GITHUB_API_BASE = 'https://api.github.com';
 
 const defaultState = {
   version: 1,
@@ -184,6 +187,106 @@ async function persistState() {
   await putVaultRecord(app.vaultRecord);
 }
 
+function readSyncConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(SYNC_CONFIG_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+function writeSyncConfig(config) {
+  const clean = {
+    token: String(config.token ?? '').trim(),
+    gistId: String(config.gistId ?? '').trim(),
+  };
+  localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(clean));
+  return clean;
+}
+
+function syncConfigFromFields(source = 'settings') {
+  const tokenSelector = source === 'restore' ? '#restoreSyncToken' : '#syncToken';
+  const gistSelector = source === 'restore' ? '#restoreSyncGistId' : '#syncGistId';
+  return {
+    token: $(tokenSelector)?.value.trim() ?? '',
+    gistId: $(gistSelector)?.value.trim() ?? '',
+  };
+}
+
+function updateSyncStatus(message, showToast = false) {
+  setText('cloudSyncStatus', message);
+  setText('restoreSyncStatus', message);
+  if (showToast) toast(message);
+}
+
+function requireSyncConfig({ gistRequired = true, source = 'settings' } = {}) {
+  const config = writeSyncConfig({
+    ...readSyncConfig(),
+    ...syncConfigFromFields(source),
+  });
+  if (!config.token) {
+    throw new Error('Add a GitHub token first.');
+  }
+  if (gistRequired && !config.gistId) {
+    throw new Error('Create or paste a Gist ID first.');
+  }
+  return config;
+}
+
+function validateVaultRecord(record) {
+  if (
+    !record ||
+    typeof record !== 'object' ||
+    !record.salt ||
+    !record.iv ||
+    !record.payload
+  ) {
+    throw new Error('Cloud backup does not contain a valid encrypted vault.');
+  }
+}
+
+function buildCloudEnvelope() {
+  validateVaultRecord(app.vaultRecord);
+  return {
+    app: 'deficit-drop',
+    kind: 'encrypted-vault',
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    vaultRecord: app.vaultRecord,
+  };
+}
+
+function cloudFileContent() {
+  return JSON.stringify(buildCloudEnvelope(), null, 2);
+}
+
+function parseCloudEnvelope(content) {
+  const parsed = JSON.parse(content);
+  const record = parsed.vaultRecord ?? parsed;
+  validateVaultRecord(record);
+  return record;
+}
+
+async function githubRequest(path, { token, method = 'GET', body } = {}) {
+  const response = await fetch(`${GITHUB_API_BASE}${path}`, {
+    method,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`GitHub ${response.status}: ${detail.slice(0, 160)}`);
+  }
+
+  return response.json();
+}
+
 function aggregateCaloriesByDay() {
   const byDate = new Map();
   for (const entry of app.state.calories) {
@@ -224,6 +327,27 @@ function formatChange(value) {
   if (value === null || value === undefined) return '--';
   const sign = value > 0 ? '+' : '';
   return `${sign}${Number(value).toFixed(2)} lb`;
+}
+
+function targetSettingsFromFields(prefix) {
+  return {
+    startWeight: normalizeWeight($(`#${prefix}StartWeight`).value),
+    goalWeight: normalizeWeight($(`#${prefix}GoalWeight`).value),
+    dailyBudget: normalizeCalories($(`#${prefix}DailyBudget`).value),
+    maintenanceCalories: normalizeCalories($(`#${prefix}Maintenance`).value),
+  };
+}
+
+function validateTargetSettings(settings) {
+  if (settings.startWeight <= settings.goalWeight) {
+    toast('Start weight must be above goal weight for this deficit target.');
+    return false;
+  }
+  if (settings.maintenanceCalories <= 0) {
+    toast('Baseline burn must be above 0 calories.');
+    return false;
+  }
+  return true;
 }
 
 function setText(id, value) {
@@ -282,6 +406,7 @@ function setAuthMode(hasVault) {
   $('#setupPanel').hidden = hasVault;
   $('#unlockPanel').hidden = !hasVault;
   $('#vaultStatus').textContent = hasVault ? 'Locked' : 'New';
+  renderRestoreSyncSettings();
 }
 
 function setUnlockedMode() {
@@ -554,6 +679,28 @@ function renderSettings() {
   $('#settingsGoalWeight').value = app.state.settings.goalWeight;
   $('#settingsDailyBudget').value = app.state.settings.dailyBudget;
   $('#settingsMaintenance').value = app.state.settings.maintenanceCalories;
+  const config = readSyncConfig();
+  if (document.activeElement !== $('#syncToken')) {
+    $('#syncToken').value = config.token ?? '';
+  }
+  if (document.activeElement !== $('#syncGistId')) {
+    $('#syncGistId').value = config.gistId ?? '';
+  }
+  updateSyncStatus(
+    config.gistId
+      ? `Ready to sync encrypted vault ${config.gistId.slice(0, 8)}...`
+      : 'Cloud backup stores the encrypted vault blob only. Unlock still needs the passphrase.',
+  );
+}
+
+function renderRestoreSyncSettings() {
+  const config = readSyncConfig();
+  if (document.activeElement !== $('#restoreSyncToken')) {
+    $('#restoreSyncToken').value = config.token ?? '';
+  }
+  if (document.activeElement !== $('#restoreSyncGistId')) {
+    $('#restoreSyncGistId').value = config.gistId ?? '';
+  }
 }
 
 function escapeHtml(value) {
@@ -1041,6 +1188,37 @@ function setCaloriePreset(event) {
   $('#dashboardCalorieAmount').dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+async function markZeroCalories() {
+  const date = $('#dashboardCalorieDate').value || todayIso();
+  const existingCalories = getCaloriesTotalForDate(date);
+  if (existingCalories > 0) {
+    toast('This date already has calories. Delete them first to mark zero.');
+    return;
+  }
+
+  const existing = app.state.calories.find(
+    (entry) => entry.date === date && normalizeCalories(entry.calories) === 0,
+  );
+  const entry = {
+    id: existing?.id ?? uid(),
+    date,
+    label: 'Fasted / no food',
+    calories: 0,
+    createdAt: existing?.createdAt ?? new Date().toISOString(),
+  };
+
+  if (existing) {
+    Object.assign(existing, entry);
+  } else {
+    app.state.calories.push(entry);
+  }
+  app.selectedDate = date;
+  await persistState();
+  syncDateFields(date);
+  render();
+  toast('Zero-calorie day logged.');
+}
+
 async function createVault(event) {
   event.preventDefault();
   const passphrase = $('#setupPassphrase').value.trim();
@@ -1048,16 +1226,13 @@ async function createVault(event) {
     toast('Use at least 8 characters.');
     return;
   }
+  const settings = targetSettingsFromFields('setup');
+  if (!validateTargetSettings(settings)) return;
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
   app.key = await deriveKey(passphrase, salt);
   app.state = clone(defaultState);
-  app.state.settings = {
-    startWeight: normalizeWeight($('#setupStartWeight').value),
-    goalWeight: normalizeWeight($('#setupGoalWeight').value),
-    dailyBudget: normalizeCalories($('#setupDailyBudget').value),
-    maintenanceCalories: normalizeCalories($('#setupMaintenance').value),
-  };
+  app.state.settings = settings;
   app.vaultRecord = {
     version: 1,
     salt: toBase64(salt),
@@ -1147,12 +1322,9 @@ async function saveWeight(event) {
 
 async function saveSettings(event) {
   event.preventDefault();
-  app.state.settings = {
-    startWeight: normalizeWeight($('#settingsStartWeight').value),
-    goalWeight: normalizeWeight($('#settingsGoalWeight').value),
-    dailyBudget: normalizeCalories($('#settingsDailyBudget').value),
-    maintenanceCalories: normalizeCalories($('#settingsMaintenance').value),
-  };
+  const settings = targetSettingsFromFields('settings');
+  if (!validateTargetSettings(settings)) return;
+  app.state.settings = settings;
   await persistState();
   render();
   toast('Targets saved.');
@@ -1297,6 +1469,98 @@ async function importJson(event) {
   }
 }
 
+function saveSyncSettings(event) {
+  event.preventDefault();
+  const config = writeSyncConfig(syncConfigFromFields());
+  $('#syncToken').value = config.token;
+  $('#syncGistId').value = config.gistId;
+  updateSyncStatus(
+    config.gistId
+      ? `Sync settings saved for Gist ${config.gistId.slice(0, 8)}...`
+      : 'Sync settings saved. Create a cloud vault next.',
+    true,
+  );
+}
+
+async function createCloudBackup() {
+  try {
+    const config = requireSyncConfig({ gistRequired: false });
+    await persistState();
+    const gist = await githubRequest('/gists', {
+      token: config.token,
+      method: 'POST',
+      body: {
+        description: 'Deficit Drop encrypted vault backup',
+        public: false,
+        files: {
+          [CLOUD_FILE_NAME]: {
+            content: cloudFileContent(),
+          },
+        },
+      },
+    });
+    const nextConfig = writeSyncConfig({ ...config, gistId: gist.id });
+    $('#syncGistId').value = nextConfig.gistId;
+    updateSyncStatus(`Cloud vault created: ${gist.id.slice(0, 8)}...`, true);
+  } catch (error) {
+    updateSyncStatus(error.message || 'Cloud vault could not be created.', true);
+  }
+}
+
+async function pushCloudBackup() {
+  try {
+    const config = requireSyncConfig();
+    await persistState();
+    await githubRequest(`/gists/${encodeURIComponent(config.gistId)}`, {
+      token: config.token,
+      method: 'PATCH',
+      body: {
+        files: {
+          [CLOUD_FILE_NAME]: {
+            content: cloudFileContent(),
+          },
+        },
+      },
+    });
+    updateSyncStatus(`Encrypted backup pushed at ${new Date().toLocaleTimeString()}.`, true);
+  } catch (error) {
+    updateSyncStatus(error.message || 'Cloud backup could not be pushed.', true);
+  }
+}
+
+async function pullCloudBackup({ source = 'settings' } = {}) {
+  try {
+    const config = requireSyncConfig({ source });
+    if (app.state) {
+      const confirmed = confirm('Replace this device vault with the encrypted cloud backup?');
+      if (!confirmed) return;
+    }
+    const gist = await githubRequest(`/gists/${encodeURIComponent(config.gistId)}`, {
+      token: config.token,
+    });
+    const file = gist.files?.[CLOUD_FILE_NAME];
+    if (!file) throw new Error(`Gist does not contain ${CLOUD_FILE_NAME}.`);
+    const content =
+      file.content ??
+      (file.raw_url ? await fetch(file.raw_url).then((response) => response.text()) : null);
+    if (!content) throw new Error('Cloud backup file was empty.');
+    const record = parseCloudEnvelope(content);
+    await putVaultRecord(record);
+    app.vaultRecord = record;
+    app.key = null;
+    app.state = null;
+    setAuthMode(true);
+    updateSyncStatus('Cloud backup pulled. Unlock with the vault passphrase.', true);
+  } catch (error) {
+    updateSyncStatus(error.message || 'Cloud backup could not be pulled.', true);
+  }
+}
+
+async function restoreCloudBackup(event) {
+  event.preventDefault();
+  await pullCloudBackup({ source: 'restore' });
+}
+
 function validateImportedState(value) {
   if (!value || typeof value !== 'object') throw new Error('Missing state');
   if (!value.settings || !Array.isArray(value.calories) || !Array.isArray(value.weights)) {
@@ -1326,21 +1590,27 @@ async function resetVault() {
 function bindEvents() {
   $('#setupForm').addEventListener('submit', createVault);
   $('#unlockForm').addEventListener('submit', unlockVault);
+  $('#restoreSyncForm').addEventListener('submit', restoreCloudBackup);
   $('#calorieForm').addEventListener('submit', saveCalories);
   $('#dashboardCalorieForm').addEventListener('submit', saveCalories);
   $('#weightForm').addEventListener('submit', saveWeight);
   $('#dashboardWeightForm').addEventListener('submit', saveWeight);
   $('#settingsForm').addEventListener('submit', saveSettings);
+  $('#syncSettingsForm').addEventListener('submit', saveSyncSettings);
   $('#calorieList').addEventListener('click', handleListClick);
   $('#weightList').addEventListener('click', handleListClick);
   $('#exportJson').addEventListener('click', exportJson);
   $('#exportCsv').addEventListener('click', exportCsv);
   $('#downloadExport').addEventListener('click', downloadExport);
   $('#importJson').addEventListener('change', importJson);
+  $('#createCloudBackup').addEventListener('click', createCloudBackup);
+  $('#pushCloudBackup').addEventListener('click', pushCloudBackup);
+  $('#pullCloudBackup').addEventListener('click', pullCloudBackup);
   $('#loadDemoWeek').addEventListener('click', loadDemoWeek);
   $('#removeDemoWeek').addEventListener('click', removeDemoWeek);
   $('#lockVault').addEventListener('click', lockVault);
   $('#resetVault').addEventListener('click', resetVault);
+  $('#markZeroCalories').addEventListener('click', markZeroCalories);
   $('#chartReset').addEventListener('click', resetChartView);
   $('#chartZoomXIn').addEventListener('click', () => zoomChartBy({ scaleX: 1.45 }));
   $('#chartZoomXOut').addEventListener('click', () => zoomChartBy({ scaleX: 0.72 }));
