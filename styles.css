@@ -130,6 +130,31 @@ button {
   margin: 0 auto;
 }
 
+.auth-mode .topbar {
+  justify-content: center;
+  text-align: center;
+}
+
+.auth-mode .topbar .eyebrow,
+.auth-mode .vault-pill {
+  display: none;
+}
+
+.auth-mode .topbar h1 {
+  max-width: none;
+}
+
+.login-panel {
+  width: min(100%, 420px);
+}
+
+.password-label {
+  color: var(--ink);
+  font-family: "Bahnschrift", "Aptos Display", sans-serif;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
 .panel-heading {
   display: flex;
   align-items: flex-start;

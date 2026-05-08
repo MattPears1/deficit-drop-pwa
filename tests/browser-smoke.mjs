@@ -62,14 +62,12 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
         };
 
         await wait(500);
-        const restorePanelPresent = Boolean(document.querySelector('#restoreSyncForm'));
-        const restorePanelVisible = !document.querySelector('#restorePanel')?.hidden;
-        setValue('#setupPassphrase', 'river delta 2026');
-        setValue('#setupStartWeight', '182');
-        setValue('#setupGoalWeight', '150');
-        setValue('#setupDailyBudget', '1200');
-        setValue('#setupMaintenance', '1500');
-        await submit('#setupForm');
+        const loginDefault = document.querySelector('#loginPassphrase')?.value;
+        const authText = document.querySelector('#authView')?.textContent ?? '';
+        const setupPanelPresent = Boolean(document.querySelector('#setupPanel'));
+        const restorePanelPresent = Boolean(document.querySelector('#restorePanel'));
+        setValue('#loginPassphrase', '212121');
+        await submit('#loginForm');
 
         const dashboardDefault = document.querySelector('#dashboardCalorieAmount')?.value;
         const logDefault = document.querySelector('#calorieAmount')?.value;
@@ -224,15 +222,7 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
           if (!(r > 245 && g > 245 && b > 240)) coloredPixels += 1;
         }
         const registrations = await navigator.serviceWorker.getRegistrations();
-        document.querySelector('[data-section="settingsSection"]').click();
-        await wait(200);
-        setValue('#syncToken', 'test-token');
-        setValue('#syncGistId', 'gist-12345678');
-        await submit('#syncSettingsForm');
-        const syncStatus = document.querySelector('#cloudSyncStatus')?.textContent;
-        const cloudPanelVisible = !document.querySelector('.cloud-panel')?.hidden;
-        document.querySelector('[data-section="dashboardSection"]').click();
-        await wait(200);
+        const cloudPanelHidden = document.querySelector('.cloud-panel')?.hidden;
         const tabbarStyle = getComputedStyle(document.querySelector('.tabbar'));
         const touchTargetFailures = [...document.querySelectorAll('button, input, textarea')]
           .filter((element) => {
@@ -254,8 +244,10 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
           .filter((target) => target.width < 44 || target.height < 44);
         return {
           appVisible: !document.querySelector('#appView').hidden,
+          loginDefault,
+          authText,
+          setupPanelPresent,
           restorePanelPresent,
-          restorePanelVisible,
           remaining: document.querySelector('#remainingCalories').textContent,
           latestScale: document.querySelector('#latestScale').textContent,
           remainingDebt: document.querySelector('#remainingDebt').textContent,
@@ -274,8 +266,7 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
           demoStatus: document.querySelector('#demoStatus')?.textContent,
           previewHidden: document.querySelector('.demo-card')?.hidden,
           installHidden: document.querySelector('.install-panel')?.hidden,
-          cloudPanelVisible,
-          syncStatus,
+          cloudPanelHidden,
           chartWindow: document.querySelector('#chartWindowLabel')?.textContent,
           chartReadout: document.querySelector('#chartReadout')?.textContent,
           beforeChart,
@@ -298,8 +289,10 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
     `);
 
     assert.equal(result.appVisible, true);
-    assert.equal(result.restorePanelPresent, true);
-    assert.equal(result.restorePanelVisible, true);
+    assert.equal(result.loginDefault, '212121');
+    assert.match(result.authText, /Enter password/);
+    assert.equal(result.setupPanelPresent, false);
+    assert.equal(result.restorePanelPresent, false);
     assert.equal(result.remaining, '75');
     assert.equal(result.latestScale, '180.2 lb');
     assert.equal(result.remainingDebt, '108,825');
@@ -318,8 +311,7 @@ test('browser flow creates vault, logs values, and renders chart', async () => {
     assert.match(result.demoStatus, /active/i);
     assert.equal(result.previewHidden, true);
     assert.equal(result.installHidden, true);
-    assert.equal(result.cloudPanelVisible, true);
-    assert.match(result.syncStatus, /Sync settings saved/);
+    assert.equal(result.cloudPanelHidden, true);
     assert.ok(
       result.afterXButtonZoom.xMax - result.afterXButtonZoom.xMin <
         result.beforeChart.xMax - result.beforeChart.xMin,

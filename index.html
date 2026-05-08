@@ -24,72 +24,13 @@
       </header>
 
       <main id="authView" class="auth-grid">
-        <section id="setupPanel" class="panel auth-panel" hidden>
-          <div class="panel-heading">
-            <p class="eyebrow">First run</p>
-            <h2>Create vault</h2>
-          </div>
-          <form id="setupForm" class="stack">
-            <label>
-              Passphrase
-              <input id="setupPassphrase" type="password" autocomplete="new-password" required minlength="8" value="21212121">
+        <section id="loginPanel" class="panel auth-panel login-panel">
+          <form id="loginForm" class="stack">
+            <label class="password-label">
+              Enter password
+              <input id="loginPassphrase" type="password" autocomplete="current-password" required minlength="6" value="212121">
             </label>
-            <div class="field-grid">
-              <label>
-                Start weight
-                <input id="setupStartWeight" type="number" inputmode="decimal" step="0.1" value="182" required>
-              </label>
-              <label>
-                Goal weight
-                <input id="setupGoalWeight" type="number" inputmode="decimal" step="0.1" value="150" required>
-              </label>
-            </div>
-            <div class="field-grid">
-              <label>
-                Daily budget
-                <input id="setupDailyBudget" type="number" inputmode="numeric" step="1" value="1200" required>
-              </label>
-              <label>
-                Baseline burn
-                <input id="setupMaintenance" type="number" inputmode="numeric" step="1" value="1500" required>
-              </label>
-            </div>
-            <button class="primary-button" type="submit">Create encrypted app</button>
-            <p class="fine-print">Your logs are encrypted in this browser. Losing the passphrase means losing access to the saved vault.</p>
-          </form>
-        </section>
-
-        <section id="unlockPanel" class="panel auth-panel" hidden>
-          <div class="panel-heading">
-            <p class="eyebrow">Encrypted vault</p>
-            <h2>Unlock</h2>
-          </div>
-          <form id="unlockForm" class="stack">
-            <label>
-              Passphrase
-              <input id="unlockPassphrase" type="password" autocomplete="current-password" required value="21212121">
-            </label>
-            <button class="primary-button" type="submit">Unlock tracker</button>
-            <p class="fine-print">The GitHub Pages site only serves the app files. Personal data stays in your encrypted vault.</p>
-          </form>
-        </section>
-
-        <section id="restorePanel" class="panel auth-panel">
-          <div class="panel-heading">
-            <p class="eyebrow">New device</p>
-            <h2>Restore cloud vault</h2>
-          </div>
-          <form id="restoreSyncForm" class="stack">
-            <label>
-              GitHub token
-              <input id="restoreSyncToken" type="password" autocomplete="off" spellcheck="false" placeholder="Token with Gist access">
-            </label>
-            <label>
-              Gist ID
-              <input id="restoreSyncGistId" type="text" autocomplete="off" spellcheck="false" placeholder="Encrypted vault Gist ID">
-            </label>
-            <button class="secondary-button" type="submit">Pull encrypted backup</button>
-            <p id="restoreSyncStatus" class="fine-print">Pull the encrypted vault first, then unlock it with the passphrase.</p>
+            <button class="primary-button" type="submit">Open app</button>
           </form>
         </section>
       </main>
@@ -360,7 +301,7 @@
               <li>Publish this folder with GitHub Pages.</li>
               <li>Open the Pages URL in Safari on the iPhone.</li>
               <li>Share -> Add to Home Screen.</li>
-              <li>Unlock with <strong>21212121</strong> after creating the vault.</li>
+              <li>Open with <strong>212121</strong>.</li>
             </ol>
           </section>
 
@@ -390,7 +331,7 @@
             </form>
           </section>
 
-          <section class="panel cloud-panel">
+          <section class="panel cloud-panel" hidden>
             <div class="panel-heading">
               <div>
                 <p class="eyebrow">Encrypted sync</p>

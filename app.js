@@ -33,6 +33,8 @@ const KDF_ITERATIONS = 250000;
 const SYNC_CONFIG_KEY = 'deficit-drop-sync-config';
 const CLOUD_FILE_NAME = 'deficit-drop-vault.json';
 const GITHUB_API_BASE = 'https://api.github.com';
+const DEFAULT_PASSPHRASE = '212121';
+const LEGACY_PASSPHRASES = ['21212121'];
 
 const defaultState = {
   version: 1,
@@ -204,25 +206,22 @@ function writeSyncConfig(config) {
   return clean;
 }
 
-function syncConfigFromFields(source = 'settings') {
-  const tokenSelector = source === 'restore' ? '#restoreSyncToken' : '#syncToken';
-  const gistSelector = source === 'restore' ? '#restoreSyncGistId' : '#syncGistId';
+function syncConfigFromFields() {
   return {
-    token: $(tokenSelector)?.value.trim() ?? '',
-    gistId: $(gistSelector)?.value.trim() ?? '',
+    token: $('#syncToken')?.value.trim() ?? '',
+    gistId: $('#syncGistId')?.value.trim() ?? '',
   };
 }
 
 function updateSyncStatus(message, showToast = false) {
   setText('cloudSyncStatus', message);
-  setText('restoreSyncStatus', message);
   if (showToast) toast(message);
 }
 
-function requireSyncConfig({ gistRequired = true, source = 'settings' } = {}) {
+function requireSyncConfig({ gistRequired = true } = {}) {
   const config = writeSyncConfig({
     ...readSyncConfig(),
-    ...syncConfigFromFields(source),
+    ...syncConfigFromFields(),
   });
   if (!config.token) {
     throw new Error('Add a GitHub token first.');
@@ -400,16 +399,16 @@ function chartSeries() {
   });
 }
 
-function setAuthMode(hasVault) {
+function setAuthMode() {
+  document.body.classList.add('auth-mode');
   $('#authView').hidden = false;
   $('#appView').hidden = true;
-  $('#setupPanel').hidden = hasVault;
-  $('#unlockPanel').hidden = !hasVault;
-  $('#vaultStatus').textContent = hasVault ? 'Locked' : 'New';
-  renderRestoreSyncSettings();
+  $('#vaultStatus').textContent = 'Locked';
+  $('#loginPassphrase').value = DEFAULT_PASSPHRASE;
 }
 
 function setUnlockedMode() {
+  document.body.classList.remove('auth-mode');
   $('#authView').hidden = true;
   $('#appView').hidden = false;
   $('#vaultStatus').textContent = 'Unlocked';
@@ -691,16 +690,6 @@ function renderSettings() {
       ? `Ready to sync encrypted vault ${config.gistId.slice(0, 8)}...`
       : 'Cloud backup stores the encrypted vault blob only. Unlock still needs the passphrase.',
   );
-}
-
-function renderRestoreSyncSettings() {
-  const config = readSyncConfig();
-  if (document.activeElement !== $('#restoreSyncToken')) {
-    $('#restoreSyncToken').value = config.token ?? '';
-  }
-  if (document.activeElement !== $('#restoreSyncGistId')) {
-    $('#restoreSyncGistId').value = config.gistId ?? '';
-  }
 }
 
 function escapeHtml(value) {
@@ -1219,20 +1208,10 @@ async function markZeroCalories() {
   toast('Zero-calorie day logged.');
 }
 
-async function createVault(event) {
-  event.preventDefault();
-  const passphrase = $('#setupPassphrase').value.trim();
-  if (passphrase.length < 8) {
-    toast('Use at least 8 characters.');
-    return;
-  }
-  const settings = targetSettingsFromFields('setup');
-  if (!validateTargetSettings(settings)) return;
-
+async function createLocalVault(passphrase) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   app.key = await deriveKey(passphrase, salt);
   app.state = clone(defaultState);
-  app.state.settings = settings;
   app.vaultRecord = {
     version: 1,
     salt: toBase64(salt),
@@ -1240,24 +1219,55 @@ async function createVault(event) {
     payload: '',
   };
   await persistState();
-  $('#setupForm').reset();
-  setUnlockedMode();
-  toast('Vault created.');
 }
 
-async function unlockVault(event) {
+async function unlockLocalVault(passphrase) {
+  const salt = fromBase64(app.vaultRecord.salt);
+  const passphrases = [
+    passphrase,
+    ...(passphrase === DEFAULT_PASSPHRASE ? LEGACY_PASSPHRASES : []),
+  ].filter((value, index, values) => value && values.indexOf(value) === index);
+  let lastError = null;
+
+  for (const candidate of passphrases) {
+    try {
+      const candidateKey = await deriveKey(candidate, salt);
+      const state = await decryptState(app.vaultRecord, candidateKey);
+      app.state = state;
+      app.key = candidateKey;
+      if (candidate !== passphrase) {
+        app.key = await deriveKey(passphrase, salt);
+        await persistState();
+      }
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError ?? new Error('Passphrase did not unlock the vault.');
+}
+
+async function openWithPassword(event) {
   event.preventDefault();
+  const passphrase = $('#loginPassphrase').value.trim();
+  if (passphrase.length < 6) {
+    toast('Use at least 6 characters.');
+    return;
+  }
+
   try {
-    const passphrase = $('#unlockPassphrase').value;
-    app.key = await deriveKey(passphrase, fromBase64(app.vaultRecord.salt));
-    app.state = await decryptState(app.vaultRecord, app.key);
-    $('#unlockPassphrase').value = '';
+    if (app.vaultRecord) {
+      await unlockLocalVault(passphrase);
+    } else {
+      await createLocalVault(passphrase);
+    }
     setUnlockedMode();
-    toast('Unlocked.');
+    toast('Opened.');
   } catch (error) {
     app.key = null;
     app.state = null;
-    toast('Passphrase did not unlock the vault.');
+    toast('Password did not open this device.');
   }
 }
 
@@ -1528,9 +1538,9 @@ async function pushCloudBackup() {
   }
 }
 
-async function pullCloudBackup({ source = 'settings' } = {}) {
+async function pullCloudBackup() {
   try {
-    const config = requireSyncConfig({ source });
+    const config = requireSyncConfig();
     if (app.state) {
       const confirmed = confirm('Replace this device vault with the encrypted cloud backup?');
       if (!confirmed) return;
@@ -1554,11 +1564,6 @@ async function pullCloudBackup({ source = 'settings' } = {}) {
   } catch (error) {
     updateSyncStatus(error.message || 'Cloud backup could not be pulled.', true);
   }
-}
-
-async function restoreCloudBackup(event) {
-  event.preventDefault();
-  await pullCloudBackup({ source: 'restore' });
 }
 
 function validateImportedState(value) {
@@ -1588,9 +1593,7 @@ async function resetVault() {
 }
 
 function bindEvents() {
-  $('#setupForm').addEventListener('submit', createVault);
-  $('#unlockForm').addEventListener('submit', unlockVault);
-  $('#restoreSyncForm').addEventListener('submit', restoreCloudBackup);
+  $('#loginForm').addEventListener('submit', openWithPassword);
   $('#calorieForm').addEventListener('submit', saveCalories);
   $('#dashboardCalorieForm').addEventListener('submit', saveCalories);
   $('#weightForm').addEventListener('submit', saveWeight);
@@ -1695,7 +1698,7 @@ async function init() {
     getChartReadout: () => $('#chartReadout')?.textContent ?? '',
     getChartWindow: () => $('#chartWindowLabel')?.textContent ?? '',
   };
-  setAuthMode(Boolean(app.vaultRecord));
+  setAuthMode();
   await registerServiceWorker();
 }
 
